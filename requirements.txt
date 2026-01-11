@@ -1,0 +1,12 @@
+numpy>=1.21
+scipy>=1.7
+
+torch>=1.10
+
+pyqt5>=5.15
+psutil>=5.8
+
+dash>=2.0
+plotly>=5.0
+
+pandas>=1.3

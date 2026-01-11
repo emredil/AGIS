@@ -1,0 +1,104 @@
+{
+    "n_turbines": 1,
+    "turbines": [
+        {
+            "v_mean": 8.0,
+            "gamma": 0.1,
+            "sigma": 1.0,
+            "P_rated": 2000.0,
+            "v_cut_in": 3.0,
+            "v_rated": 12.0,
+            "v_cut_out": 25.0
+        }
+    ],
+    "n_solar_pv": 1,
+    "solar_pv": [
+        {
+            "G_mean": 600.0,
+            "sigma_G": 100.0,
+            "A": 2.0,
+            "eta": 0.2,
+            "beta": 0.004,
+            "T_ambient": 298.0
+        }
+    ],
+    "n_solar_thermal": 0,
+    "solar_thermal": [],
+    "k_nodes": 2,
+    "network": {
+        "grid_adj": [
+            [
+                1,
+                0
+            ],
+            [
+                0,
+                1
+            ]
+        ],
+        "grid_dist": [
+            [
+                1.0,
+                0.0
+            ],
+            [
+                0.0,
+                1.0
+            ]
+        ],
+        "R_network": [
+            [
+                2.0,
+                3.0
+            ],
+            [
+                3.0,
+                4.0
+            ]
+        ]
+    },
+    "m_transformers": 1,
+    "transformers": [
+        {
+            "I_mean": 10.0,
+            "sigma_I": 2.0,
+            "T_inf": 298.0,
+            "R_thermal": 0.1,
+            "k": 50.0,
+            "rho": 7800.0,
+            "cp": 500.0,
+            "h": 10.0
+        }
+    ],
+    "i_lines": 4,
+    "lines": [
+        {
+            "L": 1000.0,
+            "R_electro": 0.01,
+            "L_ind": 0.001,
+            "C": 1e-06,
+            "N_x": 10
+        },
+        {
+            "L": 1000.0,
+            "R_electro": 0.01,
+            "L_ind": 0.001,
+            "C": 1e-06,
+            "N_x": 10
+        },
+        {
+            "L": 1000.0,
+            "R_electro": 0.01,
+            "L_ind": 0.001,
+            "C": 1e-06,
+            "N_x": 10
+        },
+        {
+            "L": 1000.0,
+            "R_electro": 0.01,
+            "L_ind": 0.001,
+            "C": 1e-06,
+            "N_x": 10
+        }
+    ]
+}
