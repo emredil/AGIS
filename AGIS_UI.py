@@ -124,11 +124,9 @@ class AGISCanvas(QGraphicsView):
                 'G_mean': 600.0, 'sigma_G': 100.0, 'A': 2.0, 'eta': 0.2,
                 'beta': 0.004, 'T_ambient': 298.0
             }
-        elif type_ == 'solar_thermal':
+        elif type_ == 'city_grid':
             return {
-                'G_mean': 600.0, 'sigma_G': 100.0, 'A_coll': 4.0, 'eta_opt': 0.7,
-                'U_L': 6.0, 'm_fluid': 10.0, 'cp_fluid': 4180.0, 'm_dot': 0.1,
-                'T_inlet': 298.0
+                'P_mean': 10000.0, 'sigma_P': 500.0
             }
         elif type_ == 'transformer':
             return {
@@ -138,6 +136,14 @@ class AGISCanvas(QGraphicsView):
         elif type_ == 'line':
             return {
                 'L': 1000.0, 'R_electro': 0.01, 'L_ind': 0.001, 'C': 0.000001, 'N_x': 10
+            }
+        elif type_ == 'inverter':
+            return {
+                'eta_inv': 0.95, 'P_max': 5000.0
+            }
+        elif type_ == 'load':
+            return {
+                'P_demand': 2000.0, 'sigma_d': 200.0
             }
         elif type_ == 'node':
             return {}  # Nodes have no parameters
@@ -154,12 +160,18 @@ class AGISCanvas(QGraphicsView):
             elif type_ == 'solar_pv':
                 item = QGraphicsRectItem(QRectF(snapped_pos.x() - 20, snapped_pos.y() - 20, 40, 40))
                 item.setBrush(QBrush(QColor(255, 255, 0)))
-            elif type_ == 'solar_thermal':
-                item = QGraphicsRectItem(QRectF(snapped_pos.x() - 20, snapped_pos.y() - 20, 40, 40))
-                item.setBrush(QBrush(QColor(255, 165, 0)))
+            elif type_ == 'city_grid':
+                item = QGraphicsEllipseItem(QRectF(snapped_pos.x() - 20, snapped_pos.y() - 20, 40, 40))
+                item.setBrush(QBrush(QColor(0, 255, 255)))
             elif type_ == 'transformer':
                 item = QGraphicsRectItem(QRectF(snapped_pos.x() - 20, snapped_pos.y() - 20, 40, 40))
                 item.setBrush(QBrush(QColor(0, 0, 255)))
+            elif type_ == 'inverter':
+                item = QGraphicsRectItem(QRectF(snapped_pos.x() - 20, snapped_pos.y() - 20, 40, 40))
+                item.setBrush(QBrush(QColor(128, 128, 128)))
+            elif type_ == 'load':
+                item = QGraphicsRectItem(QRectF(snapped_pos.x() - 20, snapped_pos.y() - 20, 40, 40))
+                item.setBrush(QBrush(QColor(128, 0, 128)))
             else:  # node
                 item = QGraphicsRectItem(QRectF(snapped_pos.x() - 15, snapped_pos.y() - 15, 30, 30))
                 item.setBrush(QBrush(QColor(255, 0, 0)))
@@ -316,8 +328,10 @@ class AGISMainWindow(QMainWindow):
         actions = [
             ("Add Turbine", "add_turbine", "Add a wind turbine to the canvas"),
             ("Add Solar PV", "add_solar_pv", "Add a solar PV panel to the canvas"),
-            ("Add Solar Thermal", "add_solar_thermal", "Add a solar thermal collector to the canvas"),
+            ("Add City Grid", "add_city_grid", "Add a city grid connection to the canvas"),
             ("Add Transformer", "add_transformer", "Add a transformer to the canvas"),
+            ("Add Inverter", "add_inverter", "Add an inverter to the canvas"),
+            ("Add Load", "add_load", "Add a load to the canvas"),
             ("Add Node", "add_node", "Add a node to the canvas"),
             ("Draw Line", "draw_line", "Draw a line between components"),
             ("Delete Selected", "delete", "Delete selected component or line"),
@@ -431,8 +445,8 @@ class AGISMainWindow(QMainWindow):
                 'turbines': [c.params for c in self.canvas.components if c.type_ == 'turbine'],
                 'n_solar_pv': sum(1 for c in self.canvas.components if c.type_ == 'solar_pv'),
                 'solar_pv': [c.params for c in self.canvas.components if c.type_ == 'solar_pv'],
-                'n_solar_thermal': sum(1 for c in self.canvas.components if c.type_ == 'solar_thermal'),
-                'solar_thermal': [c.params for c in self.canvas.components if c.type_ == 'solar_thermal'],
+                'n_city_grids': sum(1 for c in self.canvas.components if c.type_ == 'city_grid'),
+                'city_grids': [c.params for c in self.canvas.components if c.type_ == 'city_grid'],
                 'k_nodes': sum(1 for c in self.canvas.components if c.type_ == 'node'),
                 'network': {
                     'grid_adj': self.canvas.network_params['grid_adj'] or self.create_adjacency_matrix(),
@@ -442,7 +456,11 @@ class AGISMainWindow(QMainWindow):
                 'm_transformers': sum(1 for c in self.canvas.components if c.type_ == 'transformer'),
                 'transformers': [c.params for c in self.canvas.components if c.type_ == 'transformer'],
                 'i_lines': len(self.canvas.lines),
-                'lines': [line.params for line in self.canvas.lines]
+                'lines': [line.params for line in self.canvas.lines],
+                'r_inverters': sum(1 for c in self.canvas.components if c.type_ == 'inverter'),
+                'inverters': [c.params for c in self.canvas.components if c.type_ == 'inverter'],
+                'l_loads': sum(1 for c in self.canvas.components if c.type_ == 'load'),
+                'loads': [c.params for c in self.canvas.components if c.type_ == 'load']
             }
             config_path = os.path.join(os.path.dirname(__file__), 'config.json')
             with open(config_path, 'w') as f:

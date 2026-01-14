@@ -50,6 +50,12 @@ def simulate_irradiance(t_span, dt, G_mean, sigma_G):
     G = G_mean + sigma_G * np.random.randn(len(t))
     return t, np.clip(G, 50, 1000)
 
+def simulate_city_power(t_span, dt, P_mean, sigma_P):
+    """Simulate city grid power with Gaussian noise."""
+    t = np.arange(0, t_span, dt)
+    P = P_mean + sigma_P * np.random.randn(len(t))
+    return t, np.clip(P, 0, None)
+
 def get_user_inputs():
     """Get microgrid parameters from config file or user input."""
     if len(sys.argv) > 1:
@@ -59,8 +65,8 @@ def get_user_inputs():
         turbine_params = config['turbines']
         p = config['n_solar_pv']
         solar_pv_params = config['solar_pv']
-        q = config['n_solar_thermal']
-        solar_thermal_params = config['solar_thermal']
+        c = config['n_city_grids']
+        city_grid_params = config['city_grids']
         k = config['k_nodes']
         network_params = {
             'grid_adj': np.array(config['network']['grid_adj']),
@@ -71,8 +77,12 @@ def get_user_inputs():
         transformer_params = config['transformers']
         i = config['i_lines']
         line_params = config['lines']
-        print(f"Config loaded: {n} turbines, {p} solar PV, {q} solar thermal, {k} nodes, {m} transformers, {i} lines")
-        return n, turbine_params, p, solar_pv_params, q, solar_thermal_params, k, network_params, m, transformer_params, i, line_params
+        r = config['r_inverters']
+        inverter_params = config['inverters']
+        l = config['l_loads']
+        load_params = config['loads']
+        print(f"Config loaded: {n} turbines, {p} solar PV, {c} city grids, {k} nodes, {m} transformers, {i} lines, {r} inverters, {l} loads")
+        return n, turbine_params, p, solar_pv_params, c, city_grid_params, k, network_params, m, transformer_params, i, line_params, r, inverter_params, l, load_params
     else:
         print("Welcome to AGIS - Enter your microgrid parameters:")
         n = int(input("Enter number of wind turbines (e.g., 2): "))
@@ -103,21 +113,13 @@ def get_user_inputs():
                 'G_mean': G_mean, 'sigma_G': sigma_G, 'A': A, 'eta': eta, 'beta': beta, 'T_ambient': T_ambient
             })
 
-        q = int(input("Enter number of solar thermal collectors (e.g., 1): "))
-        solar_thermal_params = []
-        for j in range(q):
-            G_mean = float(input(f"Solar Thermal {j+1} - Mean irradiance (W/m^2, e.g., 600): "))
-            sigma_G = float(input(f"Solar Thermal {j+1} - Irradiance volatility (W/m^2, e.g., 100): "))
-            A_coll = float(input(f"Solar Thermal {j+1} - Collector area (m^2, e.g., 4): "))
-            eta_opt = float(input(f"Solar Thermal {j+1} - Optical efficiency (e.g., 0.7): "))
-            U_L = float(input(f"Solar Thermal {j+1} - Heat loss coefficient (W/m^2.K, e.g., 6): "))
-            m_fluid = float(input(f"Solar Thermal {j+1} - Fluid mass (kg, e.g., 10): "))
-            cp_fluid = float(input(f"Solar Thermal {j+1} - Fluid specific heat (J/kg.K, e.g., 4180): "))
-            m_dot = float(input(f"Solar Thermal {j+1} - Mass flow rate (kg/s, e.g., 0.1): "))
-            T_inlet = float(input(f"Solar Thermal {j+1} - Inlet temperature (K, e.g., 298): "))
-            solar_thermal_params.append({
-                'G_mean': G_mean, 'sigma_G': sigma_G, 'A_coll': A_coll, 'eta_opt': eta_opt,
-                'U_L': U_L, 'm_fluid': m_fluid, 'cp_fluid': cp_fluid, 'm_dot': m_dot, 'T_inlet': T_inlet
+        c = int(input("Enter number of city grid connections (e.g., 1): "))
+        city_grid_params = []
+        for j in range(c):
+            P_mean = float(input(f"City Grid {j+1} - Mean power (kW, e.g., 10000): "))
+            sigma_P = float(input(f"City Grid {j+1} - Power volatility (kW, e.g., 500): "))
+            city_grid_params.append({
+                'P_mean': P_mean, 'sigma_P': sigma_P
             })
 
         k = int(input("Enter number of microgrid nodes (e.g., 4): "))
@@ -155,7 +157,21 @@ def get_user_inputs():
             N_x = int(input(f"Line {j+1} - Spatial points (e.g., 10): "))
             line_params.append({'L': L, 'R_electro': R_electro, 'L_ind': L_ind, 'C': C, 'N_x': N_x})
 
-        return n, turbine_params, p, solar_pv_params, q, solar_thermal_params, k, network_params, m, transformer_params, i, line_params
+        r = int(input("Enter number of inverters (e.g., 2): "))
+        inverter_params = []
+        for j in range(r):
+            eta_inv = float(input(f"Inverter {j+1} - Efficiency (e.g., 0.95): "))
+            P_max = float(input(f"Inverter {j+1} - Max power (kW, e.g., 5000): "))
+            inverter_params.append({'eta_inv': eta_inv, 'P_max': P_max})
+
+        l = int(input("Enter number of loads (e.g., 3): "))
+        load_params = []
+        for j in range(l):
+            P_demand = float(input(f"Load {j+1} - Demand power (kW, e.g., 2000): "))
+            sigma_d = float(input(f"Load {j+1} - Demand volatility (kW, e.g., 200): "))
+            load_params.append({'P_demand': P_demand, 'sigma_d': sigma_d})
+
+        return n, turbine_params, p, solar_pv_params, c, city_grid_params, k, network_params, m, transformer_params, i, line_params, r, inverter_params, l, load_params
 
 class SolarPVModel:
     def __init__(self, G_mean, sigma_G, A, eta, beta, T_ambient):
@@ -214,66 +230,17 @@ class SolarPVModel:
         print(f"Solar PV predicted power: {P_new:.2f} W, irradiance: {self.last_G:.2f} W/m^2")
         return P_new, self.last_G
 
-class SolarThermalModel:
-    def __init__(self, G_mean, sigma_G, A_coll, eta_opt, U_L, m_fluid, cp_fluid, m_dot, T_inlet):
-        self.G_mean = G_mean
-        self.sigma_G = sigma_G
-        self.A_coll = A_coll
-        self.eta_opt = eta_opt
-        self.U_L = U_L
-        self.m_fluid = m_fluid
-        self.cp_fluid = cp_fluid
-        self.m_dot = m_dot
-        self.T_inlet = T_inlet
-        self.T_ambient = 298.0
-        self.model = self._build_lstm()
-        self.last_G = G_mean
-        self.last_T = T_inlet
-
-    def _build_lstm(self):
-        class LSTMModel(nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.lstm = nn.LSTM(input_size=2, hidden_size=64, num_layers=1, batch_first=True)
-                self.fc = nn.Linear(64, 1)
-            def forward(self, x):
-                out, _ = self.lstm(x)
-                return self.fc(out[:, -1, :])
-        return LSTMModel()
-
-    def train(self, G_data, T_data):
-        print("Training SolarThermalModel...")
-        start_time = time.time()
-        X = torch.tensor(np.vstack((G_data[:-1], T_data[:-1])).T, dtype=torch.float32).reshape(-1, 1, 2)
-        y = torch.tensor(T_data[1:], dtype=torch.float32).reshape(-1, 1)
-        optimizer = torch.optim.Adam(self.model.parameters(), lr=0.001)
-        criterion = nn.MSELoss()
-        for epoch in range(50):
-            self.model.train()
-            optimizer.zero_grad()
-            out = self.model(X)
-            loss = criterion(out, y)
-            loss.backward()
-            optimizer.step()
-        print(f"SolarThermalModel trained in {time.time() - start_time:.2f} seconds")
+class CityGridModel:
+    def __init__(self, P_mean, sigma_P):
+        self.P_mean = P_mean
+        self.sigma_P = sigma_P
+        self.last_P = P_mean
 
     def predict(self, t, dt=0.1):
-        t, G_t = simulate_irradiance(t, dt, self.G_mean, self.sigma_G)
-        self.last_G = G_t[0]
-        Q_coll = self.last_G * self.A_coll * self.eta_opt
-        Q_loss = self.U_L * self.A_coll * (self.last_T - self.T_ambient)
-        Q_net = Q_coll - Q_loss
-        dT_dt = (Q_net - self.m_dot * self.cp_fluid * (self.last_T - self.T_inlet)) / (self.m_fluid * self.cp_fluid)
-        T_phys = self.last_T + dT_dt * dt
-        X = torch.tensor([[self.last_G, self.last_T]], dtype=torch.float32).reshape(1, 1, 2)
-        self.model.eval()
-        with torch.no_grad():
-            T_ml = self.model(X).item()
-        T_new = 0.5 * (T_phys + T_ml)
-        self.last_T = T_new
-        Q_out = self.m_dot * self.cp_fluid * (T_new - self.T_inlet)
-        print(f"Solar Thermal predicted temp: {T_new:.2f} K, energy: {Q_out:.2f} W")
-        return Q_out, T_new, self.last_G
+        t, P_t = simulate_city_power(t, dt, self.P_mean, self.sigma_P)
+        self.last_P = P_t[0]
+        print(f"City Grid predicted power: {self.last_P:.2f} kW")
+        return self.last_P
 
 class StochasticModel:
     def __init__(self, v_mean, gamma, sigma, P_rated, v_cut_in, v_rated, v_cut_out):
@@ -330,6 +297,16 @@ class StochasticModel:
         print(f"Turbine predicted power: {P_new:.2f} kW, wind speed: {v_new:.2f} m/s")
         return P_new, v_new
 
+class InverterModel:
+    def __init__(self, eta_inv, P_max):
+        self.eta_inv = eta_inv
+        self.P_max = P_max
+
+    def convert(self, P_in):
+        P_out = min(P_in * self.eta_inv, self.P_max)
+        print(f"Inverter output power: {P_out:.2f} kW from input {P_in:.2f} kW")
+        return P_out
+
 class ThermalPredictor:
     def __init__(self, I_mean, sigma_I, T_inf, R_thermal, k, rho, cp, h):
         self.I_mean = I_mean
@@ -378,9 +355,12 @@ class ThermalPredictor:
             optimizer.step()
         print(f"ThermalPredictor trained in {time.time() - start_time:.2f} seconds")
 
-    def predict(self, t, dt=0.1):
-        _, I_t = simulate_current(dt, dt, self.I_mean, self.sigma_I)
-        self.last_I = I_t[0]
+    def predict(self, t, dt=0.1, I_input=None):
+        if I_input is not None:
+            self.last_I = I_input
+        else:
+            _, I_t = simulate_current(dt, dt, self.I_mean, self.sigma_I)
+            self.last_I = I_t[0]
         dr = self.r_max / self.N_r
         T = np.ones(self.N_r) * self.last_T
         Q_t = self.R_thermal * self.last_I**2
@@ -443,6 +423,18 @@ class UncertaintyHandler:
         print(f"Transformer failure risk: {R_pred:.2f} +- {R_std:.2f}")
         return R_pred, R_std
 
+class LoadModel:
+    def __init__(self, P_demand, sigma_d):
+        self.P_demand = P_demand
+        self.sigma_d = sigma_d
+        self.last_P = P_demand
+
+    def demand(self, t, dt=0.1):
+        t, P_t = simulate_city_power(t, dt, self.P_demand, self.sigma_d)  # Reuse simulate_city_power for loads
+        self.last_P = P_t[0]
+        print(f"Load demand: {self.last_P:.2f} kW")
+        return self.last_P
+
 class NetworkOptimizer:
     def __init__(self, adj_matrix, dist_matrix, R):
         self.adj = adj_matrix
@@ -497,10 +489,10 @@ class ElectroOptimizer:
         return np.real(V), P_loss, I_t
 
 class Microgrid:
-    def __init__(self, n, turbine_params, p, solar_pv_params, q, solar_thermal_params, k, network_params, m, transformer_params, i, line_params):
+    def __init__(self, n, turbine_params, p, solar_pv_params, c, city_grid_params, k, network_params, m, transformer_params, i, line_params, r, inverter_params, l, load_params):
         self.turbines = [StochasticModel(**params) for params in turbine_params]
         self.solar_pvs = [SolarPVModel(**params) for params in solar_pv_params]
-        self.solar_thermals = [SolarThermalModel(**params) for params in solar_thermal_params]
+        self.city_grids = [CityGridModel(**params) for params in city_grid_params]
         self.network = NetworkOptimizer(
             adj_matrix=network_params['grid_adj'],
             dist_matrix=network_params['grid_dist'],
@@ -508,8 +500,10 @@ class Microgrid:
         )
         self.transformers = [ThermalPredictor(**params) for params in transformer_params]
         self.lines = [ElectroOptimizer(**params) for params in line_params]
+        self.inverters = [InverterModel(**params) for params in inverter_params]
+        self.loads = [LoadModel(**params) for params in load_params]
         self.uncertainty_handlers = [UncertaintyHandler() for _ in range(m)]
-        self.n, self.p, self.q, self.k, self.m, self.i = n, p, q, k, m, i
+        self.n, self.p, self.c, self.k, self.m, self.i, self.r, self.l = n, p, c, k, m, i, r, l
 
     def train(self):
         print("Training models...")
@@ -526,11 +520,6 @@ class Microgrid:
             P_data = G_data * pv.A * pv.eta * (1 - pv.beta * (T_cell_data - pv.T_ref))
             pv.train(G_data, T_ambient_data, P_data)
             print(f"Solar PV {idx+1} trained")
-        for idx, st in enumerate(self.solar_thermals):
-            t, G_data = simulate_irradiance(t_span, dt, st.G_mean, st.sigma_G)
-            T_data = np.ones_like(G_data) * st.T_inlet
-            st.train(G_data, T_data)
-            print(f"Solar Thermal {idx+1} trained")
         for idx, transformer in enumerate(self.transformers):
             t, I_data = simulate_current(t_span, dt, transformer.I_mean, transformer.sigma_I)
             T_data = np.ones_like(I_data) * transformer.T_inf
@@ -552,17 +541,17 @@ def free_port(port=8050):
 
 def create_dashboard(microgrid):
     """Create Dash dashboard for real-time microgrid visualization."""
-    global wind_history, pv_history, thermal_history, risk_history, wind_speeds, pv_irradiances, thermal_temps, transformer_temp_history
+    global wind_history, pv_history, city_power_history, risk_history, wind_speeds, pv_irradiances, transformer_temp_history, load_history
     app = Dash(__name__)
 
     wind_history = [[] for _ in range(microgrid.n)]
     wind_speeds = [[] for _ in range(microgrid.n)]
     pv_history = [[] for _ in range(microgrid.p)]
     pv_irradiances = [[] for _ in range(microgrid.p)]
-    thermal_history = [[] for _ in range(microgrid.q)]
-    thermal_temps = [[] for _ in range(microgrid.q)]
+    city_power_history = [[] for _ in range(microgrid.c)]
     transformer_temp_history = [[] for _ in range(microgrid.m)]
     risk_history = [[] for _ in range(microgrid.m)]
+    load_history = [[] for _ in range(microgrid.l)]
 
     app.layout = html.Div([
         html.H1("AGIS Microgrid Dashboard", style={'textAlign': 'center'}),
@@ -575,8 +564,12 @@ def create_dashboard(microgrid):
             for j in range(microgrid.p)
         ], style={'display': 'flex', 'flex-wrap': 'wrap', 'justify-content': 'center'}),
         html.Div([
-            dcc.Graph(id=f'thermal-plot-{j}', style={'flex': '1', 'min-width': '400px', 'max-width': '45%'})
-            for j in range(microgrid.q)
+            dcc.Graph(id=f'city-plot-{j}', style={'flex': '1', 'min-width': '400px', 'max-width': '45%'})
+            for j in range(microgrid.c)
+        ], style={'display': 'flex', 'flex-wrap': 'wrap', 'justify-content': 'center'}),
+        html.Div([
+            dcc.Graph(id=f'load-plot-{j}', style={'flex': '1', 'min-width': '400px', 'max-width': '45%'})
+            for j in range(microgrid.l)
         ], style={'display': 'flex', 'flex-wrap': 'wrap', 'justify-content': 'center'}),
         dcc.Graph(id='voltage-plot', style={'width': '90%', 'margin': 'auto'}),
         html.Div([
@@ -597,7 +590,8 @@ def create_dashboard(microgrid):
     @app.callback(
         [Output(f'wind-plot-{j}', 'figure') for j in range(microgrid.n)] +
         [Output(f'pv-plot-{j}', 'figure') for j in range(microgrid.p)] +
-        [Output(f'thermal-plot-{j}', 'figure') for j in range(microgrid.q)] +
+        [Output(f'city-plot-{j}', 'figure') for j in range(microgrid.c)] +
+        [Output(f'load-plot-{j}', 'figure') for j in range(microgrid.l)] +
         [Output('voltage-plot', 'figure')] +
         [Output(f'transformer-plot-{j}', 'figure') for j in range(microgrid.m)] +
         [Output(f'electro-plot-{j}', 'figure') for j in range(microgrid.i)] +
@@ -605,7 +599,7 @@ def create_dashboard(microgrid):
         [Input('interval', 'n_intervals')]
     )
     def update_dashboard(n_intervals):
-        global wind_history, pv_history, thermal_history, risk_history, wind_speeds, pv_irradiances, thermal_temps, transformer_temp_history
+        global wind_history, pv_history, city_power_history, risk_history, wind_speeds, pv_irradiances, transformer_temp_history, load_history
         print(f"Updating dashboard (interval {n_intervals})...")
         start_time = time.time()
 
@@ -618,10 +612,12 @@ def create_dashboard(microgrid):
                 pv_history[j] = [microgrid.solar_pvs[j].last_P]
                 pv_irradiances[j] = [microgrid.solar_pvs[j].last_G]
                 print(f"Initialized solar PV {j+1}: power={pv_history[j][-1]:.2f} W, irradiance={pv_irradiances[j][-1]:.2f} W/m^2")
-            for j in range(microgrid.q):
-                thermal_history[j] = [0.0]
-                thermal_temps[j] = [microgrid.solar_thermals[j].T_inlet]
-                print(f"Initialized solar thermal {j+1}: energy={thermal_history[j][-1]:.2f} W, temp={thermal_temps[j][-1]:.2f} K")
+            for j in range(microgrid.c):
+                city_power_history[j] = [microgrid.city_grids[j].last_P]
+                print(f"Initialized city grid {j+1}: power={city_power_history[j][-1]:.2f} kW")
+            for j in range(microgrid.l):
+                load_history[j] = [microgrid.loads[j].last_P]
+                print(f"Initialized load {j+1}: demand={load_history[j][-1]:.2f} kW")
             for j in range(microgrid.m):
                 transformer_temp_history[j] = [microgrid.transformers[j].T_inf]
                 risk_history[j] = [0.0]
@@ -651,36 +647,49 @@ def create_dashboard(microgrid):
                 print(f"Solar PV {j+1} prediction error: {str(e)}")
                 pv_data.append((0.0, 0.0))
 
-        thermal_data = []
-        for j in range(microgrid.q):
+        city_data = []
+        for j in range(microgrid.c):
             try:
-                Q_out, T_t, G_t = microgrid.solar_thermals[j].predict(1.0)
-                thermal_history[j].append(Q_out)
-                thermal_temps[j].append(T_t)
-                print(f"Solar Thermal {j+1} update: energy={Q_out:.2f} W, temp={T_t:.2f} K")
-                thermal_data.append((Q_out, T_t, G_t))
+                P_city = microgrid.city_grids[j].predict(1.0)
+                city_power_history[j].append(P_city)
+                print(f"City Grid {j+1} update: power={P_city:.2f} kW")
+                city_data.append(P_city)
             except Exception as e:
-                print(f"Solar Thermal {j+1} prediction error: {str(e)}")
-                thermal_data.append((0.0, 0.0, 0.0))
+                print(f"City Grid {j+1} prediction error: {str(e)}")
+                city_data.append(0.0)
 
-        total_power = sum(P_t for P_t, _ in turbine_data) + \
-                      sum(P_pv / 1000 for P_pv, _ in pv_data) + \
-                      sum(Q_out / (1000 * 0.3) for Q_out, _, _ in thermal_data)
-        print(f"Total power: {total_power:.2f} kW")
-        P_target = np.ones(microgrid.k) * (total_power / microgrid.k if microgrid.k > 0 else 0) * (1.1 if n_intervals % 2 == 0 else 0.9)
-        print(f"P_target: {P_target}")
-        try:
-            V = microgrid.network.optimize(P_target, np.ones(microgrid.k))
-        except Exception as e:
-            print(f"Network optimization error: {str(e)}")
-            V = np.zeros(microgrid.k)
-        volt_fig = go.Figure(data=[go.Scatter(x=list(range(microgrid.k)), y=V, mode='lines+markers', name='Voltage (V)')])
-        volt_fig.update_layout(title='Optimized Voltages', yaxis_title='Volts')
+        load_data = []
+        for j in range(microgrid.l):
+            try:
+                P_load = microgrid.loads[j].demand(1.0)
+                load_history[j].append(P_load)
+                print(f"Load {j+1} update: demand={P_load:.2f} kW")
+                load_data.append(P_load)
+            except Exception as e:
+                print(f"Load {j+1} prediction error: {str(e)}")
+                load_data.append(0.0)
 
+        # Aggregate renewable power
+        renew_power = sum(P_t for P_t, _ in turbine_data) + sum(P_pv / 1000 for P_pv, _ in pv_data)
+
+        # Add city grid power to renewables for hybrid
+        total_gen_power = renew_power + sum(city_data)
+
+        # Pass through inverters
+        inverter_outputs = []
+        for inv in microgrid.inverters:
+            P_inv_in = total_gen_power / microgrid.r if microgrid.r > 0 else 0
+            P_inv_out = inv.convert(P_inv_in)
+            inverter_outputs.append(P_inv_out)
+        total_inv_power = sum(inverter_outputs)
+
+        # Pass to transformers (calculate input current from power, simplified)
         transformer_data = []
         for j in range(microgrid.m):
             try:
-                T_t, I_t, R_phys = microgrid.transformers[j].predict(1.0)
+                P_trans_in = total_inv_power / microgrid.m if microgrid.m > 0 else 0
+                I_input = np.sqrt(P_trans_in)  # Simplified I = sqrt(P), assume V=1 for unit consistency
+                T_t, I_t, R_phys = microgrid.transformers[j].predict(1.0, I_input=I_input)
                 transformer_temp_history[j].append(T_t)
                 R_pred, R_std = microgrid.uncertainty_handlers[j].update(I_t, T_t)
                 risk_history[j].append(R_pred)
@@ -690,29 +699,45 @@ def create_dashboard(microgrid):
                 print(f"Transformer {j+1} prediction error: {str(e)}")
                 transformer_data.append((0.0, 0.0, 0.0))
 
+        total_trans_power = total_inv_power  # Assume no transformer loss for simplicity
+
+        # Pass through lines to loads
         line_data = []
+        total_line_loss = 0
         for j in range(microgrid.i):
             try:
                 V, P_loss, I_t = microgrid.lines[j].optimize(1.0)
+                total_line_loss += P_loss
                 line_data.append((V, P_loss, I_t))
             except Exception as e:
                 print(f"Line {j+1} optimization error: {str(e)}")
                 line_data.append((np.zeros(microgrid.lines[j].N_x), 0.0, 0.0))
+        total_line_power = total_trans_power - total_line_loss
 
-        wind_figs = []
-        for j in range(microgrid.n):
-            print(f"Wind history {j+1}: {wind_history[j][-5:]}")
-            print(f"Wind speeds {j+1}: {wind_speeds[j][-5:]}")
-            wind_fig = go.Figure(data=[
+        # Net power for network (after supplying loads)
+        total_load = sum(load_data)
+        net_power = total_line_power - total_load
+        print(f"Total gen: {total_gen_power:.2f} kW, Total load: {total_load:.2f} kW, Net power: {net_power:.2f} kW")
+        P_target = np.ones(microgrid.k) * (net_power / microgrid.k if microgrid.k > 0 else 0) * (1.1 if n_intervals % 2 == 0 else 0.9)
+        print(f"P_target: {P_target}")
+        try:
+            V = microgrid.network.optimize(P_target, np.ones(microgrid.k))
+        except Exception as e:
+            print(f"Network optimization error: {str(e)}")
+            V = np.zeros(microgrid.k)
+        volt_fig = go.Figure(data=[go.Scatter(x=list(range(microgrid.k)), y=V, mode='lines+markers', name='Voltage (V)')])
+        volt_fig.update_layout(title='Optimized Voltages', yaxis_title='Volts')
+
+        wind_figs = [
+            go.Figure(data=[
                 go.Scatter(x=list(range(len(wind_history[j]))), y=wind_history[j], mode='lines+markers', name='Power (kW)'),
                 go.Scatter(x=list(range(len(wind_speeds[j]))), y=wind_speeds[j], mode='lines', name='Wind Speed (m/s)', yaxis='y2')
-            ])
-            wind_fig.update_layout(
+            ]).update_layout(
                 title=f'Turbine {j+1} Power & Wind Speed',
                 yaxis_title='Power (kW)',
                 yaxis2=dict(title='Wind Speed (m/s)', overlaying='y', side='right')
-            )
-            wind_figs.append(wind_fig)
+            ) for j in range(microgrid.n)
+        ]
 
         pv_figs = [
             go.Figure(data=[
@@ -725,21 +750,28 @@ def create_dashboard(microgrid):
             ) for j in range(microgrid.p)
         ]
 
-        thermal_figs = [
+        city_figs = [
             go.Figure(data=[
-                go.Scatter(x=list(range(len(thermal_history[j]))), y=thermal_history[j], mode='lines+markers', name='Energy (W)'),
-                go.Scatter(x=list(range(len(thermal_temps[j]))), y=thermal_temps[j], mode='lines', name='Fluid Temp (K)', yaxis='y2')
+                go.Scatter(x=list(range(len(city_power_history[j]))), y=city_power_history[j], mode='lines+markers', name='Power (kW)')
             ]).update_layout(
-                title=f'Solar Thermal {j+1} Energy & Temperature',
-                yaxis_title='Energy (W)',
-                yaxis2=dict(title='Fluid Temp (K)', overlaying='y', side='right')
-            ) for j in range(microgrid.q)
+                title=f'City Grid {j+1} Power',
+                yaxis_title='Power (kW)'
+            ) for j in range(microgrid.c)
+        ]
+
+        load_figs = [
+            go.Figure(data=[
+                go.Scatter(x=list(range(len(load_history[j]))), y=load_history[j], mode='lines+markers', name='Demand (kW)')
+            ]).update_layout(
+                title=f'Load {j+1} Demand',
+                yaxis_title='Demand (kW)'
+            ) for j in range(microgrid.l)
         ]
 
         transformer_figs = [
             go.Figure(data=[
                 go.Scatter(x=list(range(len(transformer_temp_history[j]))), y=transformer_temp_history[j], mode='lines+markers', name='Temp (K)'),
-                go.Scatter(x=list(range(len(transformer_temp_history[j]))), y=[td[1] for td in transformer_data[j:j+1]] * len(transformer_temp_history[j]), mode='markers', name='Current (A)', yaxis='y2')
+                go.Scatter(x=list(range(len(transformer_temp_history[j]))), y=[td[1] for td in transformer_data] * len(transformer_temp_history[j]), mode='markers', name='Current (A)', yaxis='y2')
             ]).update_layout(
                 title=f'Transformer {j+1} Temp & Current',
                 yaxis_title='Temperature (K)',
@@ -774,16 +806,16 @@ def create_dashboard(microgrid):
         ]
 
         print(f"Dashboard updated in {time.time() - start_time:.2f} seconds")
-        print(f"Returning figures: {len(wind_figs)} wind, {len(pv_figs)} pv, {len(thermal_figs)} thermal, 1 voltage, {len(transformer_figs)} transformer, {len(electro_figs)} electro, {len(risk_figs)} risk")
-        return wind_figs + pv_figs + thermal_figs + [volt_fig] + transformer_figs + electro_figs + risk_figs
+        print(f"Returning figures: {len(wind_figs)} wind, {len(pv_figs)} pv, {len(city_figs)} city, {len(load_figs)} load, 1 voltage, {len(transformer_figs)} transformer, {len(electro_figs)} electro, {len(risk_figs)} risk")
+        return wind_figs + pv_figs + city_figs + load_figs + [volt_fig] + transformer_figs + electro_figs + risk_figs
 
     return app
 
 def main():
     """Main function to initialize and run AGIS."""
-    global wind_history, pv_history, thermal_history, risk_history, wind_speeds, pv_irradiances, thermal_temps, transformer_temp_history
-    n, turbine_params, p, solar_pv_params, q, solar_thermal_params, k, network_params, m, transformer_params, i, line_params = get_user_inputs()
-    microgrid = Microgrid(n, turbine_params, p, solar_pv_params, q, solar_thermal_params, k, network_params, m, transformer_params, i, line_params)
+    global wind_history, pv_history, city_power_history, risk_history, wind_speeds, pv_irradiances, transformer_temp_history, load_history
+    n, turbine_params, p, solar_pv_params, c, city_grid_params, k, network_params, m, transformer_params, i, line_params, r, inverter_params, l, load_params = get_user_inputs()
+    microgrid = Microgrid(n, turbine_params, p, solar_pv_params, c, city_grid_params, k, network_params, m, transformer_params, i, line_params, r, inverter_params, l, load_params)
     microgrid.train()
 
     free_port(8050)
@@ -795,10 +827,10 @@ def main():
 if __name__ == '__main__':
     wind_history = []
     pv_history = []
-    thermal_history = []
+    city_power_history = []
     risk_history = []
     wind_speeds = []
     pv_irradiances = []
-    thermal_temps = []
     transformer_temp_history = []
+    load_history = []
     main()

@@ -11,8 +11,16 @@
             "v_cut_out": 25.0
         }
     ],
-    "n_solar_pv": 1,
+    "n_solar_pv": 2,
     "solar_pv": [
+        {
+            "G_mean": 600.0,
+            "sigma_G": 100.0,
+            "A": 2.0,
+            "eta": 0.2,
+            "beta": 0.004,
+            "T_ambient": 298.0
+        },
         {
             "G_mean": 600.0,
             "sigma_G": 100.0,
@@ -22,8 +30,8 @@
             "T_ambient": 298.0
         }
     ],
-    "n_solar_thermal": 0,
-    "solar_thermal": [],
+    "n_city_grids": 0,
+    "city_grids": [],
     "k_nodes": 2,
     "network": {
         "grid_adj": [
@@ -38,12 +46,12 @@
         ],
         "grid_dist": [
             [
-                1.0,
+                0.1,
                 0.0
             ],
             [
                 0.0,
-                1.0
+                0.1
             ]
         ],
         "R_network": [
@@ -52,8 +60,8 @@
                 3.0
             ],
             [
-                3.0,
-                4.0
+                1.0,
+                3.0
             ]
         ]
     },
@@ -70,7 +78,7 @@
             "h": 10.0
         }
     ],
-    "i_lines": 4,
+    "i_lines": 6,
     "lines": [
         {
             "L": 1000.0,
@@ -99,6 +107,29 @@
             "L_ind": 0.001,
             "C": 1e-06,
             "N_x": 10
+        },
+        {
+            "L": 1000.0,
+            "R_electro": 0.01,
+            "L_ind": 0.001,
+            "C": 1e-06,
+            "N_x": 10
+        },
+        {
+            "L": 1000.0,
+            "R_electro": 0.01,
+            "L_ind": 0.001,
+            "C": 1e-06,
+            "N_x": 10
         }
-    ]
+    ],
+    "r_inverters": 1,
+    "inverters": [
+        {
+            "eta_inv": 0.95,
+            "P_max": 5000.0
+        }
+    ],
+    "l_loads": 0,
+    "loads": []
 }

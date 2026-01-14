@@ -18,11 +18,11 @@ AGIS is designed as a **digital twin–style system** for research, education, a
 
   * Stochastic wind dynamics
   * Physical power curve + ML correction
-*  **Solar PV & Solar Thermal Modeling**
+*  **Solar PV Modeling**
 
   * Irradiance uncertainty
   * Temperature-dependent efficiency
-  * Thermal inertia effects
+  * Thermal effects
 *  **Electrical Network Modeling**
 
   * Graph-based grid topology
@@ -82,7 +82,7 @@ The **AGIS Microgrid Designer** allows users to visually construct a microgrid b
 
 * Wind Turbine
 * Solar PV Panel
-* Solar Thermal Collector
+* Inverter
 * Transformer
 * Electrical Node
 * Transmission Line
@@ -156,7 +156,7 @@ http://127.0.0.1:8050/
 
 AGIS produces:
 
-* Time-series power output (wind, PV, thermal)
+* Time-series power output (wind, PV)
 * Optimized node voltages
 * Transformer temperature evolution
 * Failure risk probability with uncertainty bounds
@@ -230,7 +230,7 @@ Please open an issue or submit a pull request.
 
 ---
 
-## 📧 Contact
+## Contact
 
 For research collaboration or questions:
 
