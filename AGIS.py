@@ -541,7 +541,7 @@ def free_port(port=8050):
 
 def create_dashboard(microgrid):
     """Create Dash dashboard for real-time microgrid visualization."""
-    global wind_history, pv_history, city_power_history, risk_history, wind_speeds, pv_irradiances, transformer_temp_history, load_history
+    global wind_history, pv_history, city_power_history, risk_history, wind_speeds, pv_irradiances, transformer_temp_history, load_history, total_gen_history
     app = Dash(__name__)
 
     wind_history = [[] for _ in range(microgrid.n)]
@@ -549,6 +549,7 @@ def create_dashboard(microgrid):
     pv_history = [[] for _ in range(microgrid.p)]
     pv_irradiances = [[] for _ in range(microgrid.p)]
     city_power_history = [[] for _ in range(microgrid.c)]
+    total_gen_history = []
     transformer_temp_history = [[] for _ in range(microgrid.m)]
     risk_history = [[] for _ in range(microgrid.m)]
     load_history = [[] for _ in range(microgrid.l)]
@@ -567,6 +568,9 @@ def create_dashboard(microgrid):
             dcc.Graph(id=f'city-plot-{j}', style={'flex': '1', 'min-width': '400px', 'max-width': '45%'})
             for j in range(microgrid.c)
         ], style={'display': 'flex', 'flex-wrap': 'wrap', 'justify-content': 'center'}),
+        html.Div([
+            dcc.Graph(id='total-power-plot', style={'width': '90%', 'margin': 'auto'})],
+              style={'display': 'flex', 'flex-wrap': 'wrap', 'justify-content': 'center'}),
         html.Div([
             dcc.Graph(id=f'load-plot-{j}', style={'flex': '1', 'min-width': '400px', 'max-width': '45%'})
             for j in range(microgrid.l)
@@ -591,6 +595,7 @@ def create_dashboard(microgrid):
         [Output(f'wind-plot-{j}', 'figure') for j in range(microgrid.n)] +
         [Output(f'pv-plot-{j}', 'figure') for j in range(microgrid.p)] +
         [Output(f'city-plot-{j}', 'figure') for j in range(microgrid.c)] +
+        [Output('total-power-plot', 'figure')] +
         [Output(f'load-plot-{j}', 'figure') for j in range(microgrid.l)] +
         [Output('voltage-plot', 'figure')] +
         [Output(f'transformer-plot-{j}', 'figure') for j in range(microgrid.m)] +
@@ -599,7 +604,7 @@ def create_dashboard(microgrid):
         [Input('interval', 'n_intervals')]
     )
     def update_dashboard(n_intervals):
-        global wind_history, pv_history, city_power_history, risk_history, wind_speeds, pv_irradiances, transformer_temp_history, load_history
+        global wind_history, pv_history, city_power_history, risk_history, wind_speeds, pv_irradiances, transformer_temp_history, load_history, total_gen_history
         print(f"Updating dashboard (interval {n_intervals})...")
         start_time = time.time()
 
@@ -615,6 +620,7 @@ def create_dashboard(microgrid):
             for j in range(microgrid.c):
                 city_power_history[j] = [microgrid.city_grids[j].last_P]
                 print(f"Initialized city grid {j+1}: power={city_power_history[j][-1]:.2f} kW")
+            total_gen_history = [0.0]
             for j in range(microgrid.l):
                 load_history[j] = [microgrid.loads[j].last_P]
                 print(f"Initialized load {j+1}: demand={load_history[j][-1]:.2f} kW")
@@ -674,6 +680,7 @@ def create_dashboard(microgrid):
 
         # Add city grid power to renewables for hybrid
         total_gen_power = renew_power + sum(city_data)
+        total_gen_history.append(total_gen_power)
 
         # Pass through inverters
         inverter_outputs = []
@@ -759,6 +766,13 @@ def create_dashboard(microgrid):
             ) for j in range(microgrid.c)
         ]
 
+        total_gen_fig = go.Figure(data=[
+            go.Scatter(x=list(range(len(total_gen_history))), y=total_gen_history, mode='lines+markers', name='Total Gen Power (kW)')
+        ]).update_layout(
+            title='Total Generated Power (Wind + Solar + City Grid)',
+            yaxis_title='Power (kW)'
+        )
+
         load_figs = [
             go.Figure(data=[
                 go.Scatter(x=list(range(len(load_history[j]))), y=load_history[j], mode='lines+markers', name='Demand (kW)')
@@ -806,8 +820,8 @@ def create_dashboard(microgrid):
         ]
 
         print(f"Dashboard updated in {time.time() - start_time:.2f} seconds")
-        print(f"Returning figures: {len(wind_figs)} wind, {len(pv_figs)} pv, {len(city_figs)} city, {len(load_figs)} load, 1 voltage, {len(transformer_figs)} transformer, {len(electro_figs)} electro, {len(risk_figs)} risk")
-        return wind_figs + pv_figs + city_figs + load_figs + [volt_fig] + transformer_figs + electro_figs + risk_figs
+        print(f"Returning figures: {len(wind_figs)} wind, {len(pv_figs)} pv, {len(city_figs)} city, 1 total gen, {len(load_figs)} load, 1 voltage, {len(transformer_figs)} transformer, {len(electro_figs)} electro, {len(risk_figs)} risk")
+        return wind_figs + pv_figs + city_figs + [total_gen_fig] + load_figs + [volt_fig] + transformer_figs + electro_figs + risk_figs
 
     return app
 
@@ -833,4 +847,5 @@ if __name__ == '__main__':
     pv_irradiances = []
     transformer_temp_history = []
     load_history = []
+    total_gen_history = []
     main()

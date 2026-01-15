@@ -128,6 +128,10 @@ class AGISCanvas(QGraphicsView):
             return {
                 'P_mean': 10000.0, 'sigma_P': 500.0
             }
+        elif type_ == 'total_gen' or type_ == 'pcc':
+            return {
+                'description': 'Aggregation point for total generation'
+            }
         elif type_ == 'transformer':
             return {
                 'I_mean': 10.0, 'sigma_I': 2.0, 'T_inf': 298.0, 'R_thermal': 0.1,
@@ -163,6 +167,10 @@ class AGISCanvas(QGraphicsView):
             elif type_ == 'city_grid':
                 item = QGraphicsEllipseItem(QRectF(snapped_pos.x() - 20, snapped_pos.y() - 20, 40, 40))
                 item.setBrush(QBrush(QColor(0, 255, 255)))
+            elif type_ in ['total_gen', 'pcc']:
+                item = QGraphicsEllipseItem(QRectF(snapped_pos.x() - 30, snapped_pos.y() - 30, 60, 60))
+                item.setBrush(QBrush(QColor(0, 128, 255)))  # nice blue
+                item.setPen(QPen(QColor(0, 0, 0), 3))
             elif type_ == 'transformer':
                 item = QGraphicsRectItem(QRectF(snapped_pos.x() - 20, snapped_pos.y() - 20, 40, 40))
                 item.setBrush(QBrush(QColor(0, 0, 255)))
@@ -329,6 +337,7 @@ class AGISMainWindow(QMainWindow):
             ("Add Turbine", "add_turbine", "Add a wind turbine to the canvas"),
             ("Add Solar PV", "add_solar_pv", "Add a solar PV panel to the canvas"),
             ("Add City Grid", "add_city_grid", "Add a city grid connection to the canvas"),
+            ("Add Total Gen / PCC", "add_total_gen", "Add aggregation point for total generated power"),
             ("Add Transformer", "add_transformer", "Add a transformer to the canvas"),
             ("Add Inverter", "add_inverter", "Add an inverter to the canvas"),
             ("Add Load", "add_load", "Add a load to the canvas"),
